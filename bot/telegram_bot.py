@@ -173,7 +173,7 @@ async def get_description(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     await update.message.reply_text(confirm_text, parse_mode="Markdown")
 
-    # Clear user data
+
     context.user_data.clear()
     return ConversationHandler.END
 
@@ -237,7 +237,7 @@ async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 def main():
-    if not BOT_TOKEN or BOT_TOKEN == "your_telegram_bot_token_here":
+    if not BOT_TOKEN :
         print("=" * 50)
         print("ERROR: Bot token not set!")
         print("Please edit the .env file and add your token:")
@@ -247,10 +247,10 @@ def main():
 
     print("Starting Expense Tracker Bot...")
 
-    # Build the bot application
+    
     app = Application.builder().token(BOT_TOKEN).build()
 
-    # /add conversation handler (multi-step wizard)
+  
     add_handler = ConversationHandler(
         entry_points=[CommandHandler("add", add_start)],
         states={
@@ -265,14 +265,14 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel)],
     )
 
-    # Register all handlers
+   
     app.add_handler(CommandHandler("start", start))
     app.add_handler(add_handler)
     app.add_handler(CommandHandler("list", list_expenses))
     app.add_handler(CommandHandler("total", total))
     app.add_handler(CommandHandler("summary", summary))
 
-    # Start polling for messages
+   
     print("Bot is running! Press Ctrl+C to stop.")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 

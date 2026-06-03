@@ -11,7 +11,7 @@ DATA_FILE = os.path.join(DATA_DIR, "expenses.json")
 
 def load_expenses():
     """Load all expenses from the JSON file and return as a list of dicts."""
-    # If the file doesn't exist yet, return an empty list
+  
     if not os.path.exists(DATA_FILE):
         return []
 
@@ -20,13 +20,12 @@ def load_expenses():
             data = json.load(f)
             return data
         except json.JSONDecodeError:
-            # If the file is corrupted or empty, start fresh
+            
             return []
 
 
 def save_expenses(expenses):
     """Save the full list of expense dicts to the JSON file."""
-    # Make sure the data directory exists
     os.makedirs(DATA_DIR, exist_ok=True)
 
     with open(DATA_FILE, "w", encoding="utf-8") as f:
@@ -34,22 +33,9 @@ def save_expenses(expenses):
 
 
 def add_expense(date, person, category, amount, description=""):
-    """
-    Add a single expense to the JSON file.
-    
-    Parameters:
-        date (str): Date in YYYY-MM-DD format
-        person (str): Name of the person who spent
-        category (str): Expense category (Food, Rent, Transport, etc.)
-        amount (float): Amount spent
-        description (str): Optional description
-    
-    Returns:
-        dict: The newly created expense record
-    """
+
     expenses = load_expenses()
 
-    # Generate a simple auto-incrementing ID
     new_id = max([e.get("id", 0) for e in expenses], default=0) + 1
 
     new_expense = {
@@ -68,7 +54,6 @@ def add_expense(date, person, category, amount, description=""):
 
 
 def delete_expense(expense_id):
-    """Delete an expense by its ID. Returns True if found and deleted."""
     expenses = load_expenses()
     original_length = len(expenses)
 
@@ -81,13 +66,13 @@ def delete_expense(expense_id):
 
 
 def get_total():
-    """Return the total amount of all expenses."""
+
     expenses = load_expenses()
     return sum(e.get("amount", 0) for e in expenses)
 
 
 def get_total_by_person():
-    """Return a dictionary of {person_name: total_amount}."""
+   
     expenses = load_expenses()
     totals = {}
     for e in expenses:
@@ -97,7 +82,7 @@ def get_total_by_person():
 
 
 def get_total_by_category():
-    """Return a dictionary of {category: total_amount}."""
+   
     expenses = load_expenses()
     totals = {}
     for e in expenses:

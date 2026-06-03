@@ -84,7 +84,6 @@ st.markdown(
 
 
 def get_dataframe():
-    """Load expenses and convert to a Pandas DataFrame."""
     expenses = load_expenses()
     if not expenses:
         return pd.DataFrame(columns=["id", "date", "person", "category", "amount", "description"])
@@ -108,13 +107,12 @@ with st.sidebar.form("add_expense_form", clear_on_submit=True):
         ["Food", "Rent", "Transport", "Shopping", "Bills", "Entertainment", "Other"],
     )
 
-    # Amount
+   
     expense_amount = st.number_input("💵 Amount (₹)", min_value=0.01, step=0.50, format="%.2f")
 
-    # Description
+
     expense_desc = st.text_input("📝 Description", placeholder="e.g. Lunch at cafe")
 
-    # Submit button
     submitted = st.form_submit_button("✅ Add Expense", use_container_width=True)
 
     if submitted:
