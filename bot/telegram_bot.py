@@ -7,16 +7,17 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from dotenv import load_dotenv
-from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove, InlineKeyboardMarkup, InlineKeyboardButton
 from telegram.ext import (
     Application,
     CommandHandler,
     MessageHandler,
+    CallbackQueryHandler,
     ConversationHandler,
     ContextTypes,
     filters,
 )
-from bot.storage import add_expense, load_expenses, get_total, get_total_by_person
+from bot.storage import add_expense, load_expenses, get_total, get_total_by_person, delete_expense, get_monthly_total
 
 
 load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"))
@@ -26,7 +27,7 @@ BOT_TOKEN = os.getenv("BOT_TOKEN")
 DATE, PERSON, CATEGORY, AMOUNT, DESCRIPTION = range(5)
 
 
-CATEGORY_OPTIONS = [["Food", "Rent"], ["Transport", "Shopping"], ["Bills", "Other"]]
+CATEGORY_OPTIONS = ["Food", "Rent", "Transport", "Shopping", "Bills", "Entertainment", "Health", "Travel", "Other"]
 
 
 
@@ -38,7 +39,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "📝 /add - Log a new expense\n"
         "📋 /list - View last 10 expenses\n"
         "💵 /total - See total spending\n"
+        "📅 /month - See current month's spending\n"
         "👥 /summary - See spending by person\n"
+        "🗑️ /delete - Delete a recent expense\n"
         "❌ /cancel - Cancel current operation\n\n"
         "Let's start tracking your expenses! 🚀"
     )
@@ -97,15 +100,33 @@ async def get_person(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["person"] = person
 
     # Show category buttons
-    reply_markup = ReplyKeyboardMarkup(
-        CATEGORY_OPTIONS, one_time_keyboard=True, resize_keyboard=True
-    )
+    keyboard = []
+    for i in range(0, len(CATEGORY_OPTIONS), 3):
+        row = [InlineKeyboardButton(cat, callback_data=f"cat_{cat}") for cat in CATEGORY_OPTIONS[i:i+3]]
+        keyboard.append(row)
+    reply_markup = InlineKeyboardMarkup(keyboard)
+
     await update.message.reply_text(
         "📂 *Step 3/5: Category*\n\nSelect a category or type your own.",
         parse_mode="Markdown",
         reply_markup=reply_markup,
     )
     return CATEGORY
+
+
+async def category_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Step 4 (via callback): Receive category, ask for amount."""
+    query = update.callback_query
+    await query.answer()
+    category = query.data.replace("cat_", "")
+    context.user_data["category"] = category
+
+    await query.edit_message_text(
+        f"📂 Category selected: {category}\n\n"
+        "💵 *Step 4/5: Amount*\n\nEnter the amount spent (numbers only).",
+        parse_mode="Markdown",
+    )
+    return AMOUNT
 
 
 async def get_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -234,6 +255,45 @@ async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("\n".join(lines), parse_mode="Markdown")
 
 
+async def month_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Show spending for the current month."""
+    total = get_monthly_total()
+    current_month = datetime.now().strftime("%B %Y")
+    await update.message.reply_text(
+        f"📅 *{current_month} Summary*\n\n"
+        f"💵 Total Spent: ₹{total:.2f}",
+        parse_mode="Markdown"
+    )
+
+async def delete_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Start the delete process."""
+    expenses = load_expenses()
+    if not expenses:
+        await update.message.reply_text("📂 No expenses to delete.")
+        return
+    
+    recent = expenses[-10:]
+    keyboard = []
+    for e in recent:
+        btn_text = f"{e['date']} | {e['category']} | ₹{e['amount']:.2f}"
+        keyboard.append([InlineKeyboardButton(btn_text, callback_data=f"del_{e['id']}")])
+    
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    await update.message.reply_text("🗑️ Select an expense to delete:", reply_markup=reply_markup)
+
+async def delete_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Handle delete callback."""
+    query = update.callback_query
+    await query.answer()
+    
+    if query.data.startswith("del_"):
+        expense_id = query.data.replace("del_", "")
+        if delete_expense(expense_id):
+            await query.edit_message_text("✅ Expense deleted successfully.")
+        else:
+            await query.edit_message_text("❌ Failed to delete expense or it doesn't exist.")
+
+
 
 
 def main():
@@ -250,13 +310,15 @@ def main():
     
     app = Application.builder().token(BOT_TOKEN).build()
 
-  
     add_handler = ConversationHandler(
         entry_points=[CommandHandler("add", add_start)],
         states={
             DATE: [MessageHandler(filters.TEXT & ~filters.COMMAND, get_date)],
             PERSON: [MessageHandler(filters.TEXT & ~filters.COMMAND, get_person)],
-            CATEGORY: [MessageHandler(filters.TEXT & ~filters.COMMAND, get_category)],
+            CATEGORY: [
+                CallbackQueryHandler(category_callback, pattern="^cat_"),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, get_category)
+            ],
             AMOUNT: [MessageHandler(filters.TEXT & ~filters.COMMAND, get_amount)],
             DESCRIPTION: [
                 MessageHandler(filters.TEXT & ~filters.COMMAND, get_description)
@@ -270,7 +332,10 @@ def main():
     app.add_handler(add_handler)
     app.add_handler(CommandHandler("list", list_expenses))
     app.add_handler(CommandHandler("total", total))
+    app.add_handler(CommandHandler("month", month_summary))
     app.add_handler(CommandHandler("summary", summary))
+    app.add_handler(CommandHandler("delete", delete_start))
+    app.add_handler(CallbackQueryHandler(delete_callback, pattern="^del_"))
 
    
     print("Bot is running! Press Ctrl+C to stop.")

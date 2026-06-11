@@ -7,6 +7,21 @@ from datetime import datetime
 # Path to the shared data file
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
 DATA_FILE = os.path.join(DATA_DIR, "expenses.json")
+BUDGET_FILE = os.path.join(DATA_DIR, "budgets.json")
+
+def load_budgets():
+    if not os.path.exists(BUDGET_FILE):
+        return {}
+    with open(BUDGET_FILE, "r", encoding="utf-8") as f:
+        try:
+            return json.load(f)
+        except json.JSONDecodeError:
+            return {}
+
+def save_budgets(budgets):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(BUDGET_FILE, "w", encoding="utf-8") as f:
+        json.dump(budgets, f, indent=4, ensure_ascii=False)
 
 
 def load_expenses():
@@ -56,6 +71,11 @@ def add_expense(date, person, category, amount, description=""):
 def delete_expense(expense_id):
     expenses = load_expenses()
     original_length = len(expenses)
+    
+    try:
+        expense_id = int(expense_id)
+    except ValueError:
+        pass
 
     expenses = [e for e in expenses if e.get("id") != expense_id]
 
@@ -89,3 +109,14 @@ def get_total_by_category():
         cat = e.get("category", "Other")
         totals[cat] = totals.get(cat, 0) + e.get("amount", 0)
     return totals
+
+def get_monthly_total():
+    expenses = load_expenses()
+    current_month = datetime.now().strftime("%Y-%m")
+    total = 0
+    for e in expenses:
+        date_str = e.get("date", "")
+        if date_str.startswith(current_month):
+            total += e.get("amount", 0)
+    return total
+
